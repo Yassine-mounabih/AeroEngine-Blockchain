@@ -14,3 +14,20 @@ wallets/
 *.key
 channel-artifacts/
 .streamlit/secrets.toml
+
+# Generated Fabric identities and cryptographic material
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+*.jks
+*.bks
+**/keystore/
+**/signcerts/
+**/cacerts/
+**/tlscacerts/
+**/msp/
+
+# Windows downloaded-file metadata
+*:Zone.Identifier

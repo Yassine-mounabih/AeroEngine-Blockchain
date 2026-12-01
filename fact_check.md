@@ -1,6 +1,6 @@
 # AeroEngine-Blockchain — Fact Check & Project Handoff
 
-Last updated: 2026-11-27  
+Last updated: 2026-12-01
 Purpose: preserve verified project facts, current implementation state, decisions, and next steps when continuing in another ChatGPT chat.
 
 ## 1. Project overview
@@ -226,104 +226,33 @@ Permitted transfer directions:
 - Store document/photo contents off-chain; store SHA-256 evidence hashes on-chain.
 - Define and test a coherent state transition table before implementing all transaction functions.
 
-## 9. Current custom Go chaincode work (verified as of 2026-11-27)
+## 9. Current implementation and verification
 
-Local working directory:
+- All 10 chaincode operations implemented.
+- Chaincode entry point implemented.
+- Go unit tests, vet and build passed.
+- Chaincode deployed as aeroengine, version 1.0, sequence 1.
+- Both organizations approved and committed the definition.
+- All 10 operations passed initial live testing.
+- Complete maintenance and custody lifecycle verified.
+- Six engine history snapshots verified.
+- Unauthorized Org1 maintenance rejected.
+- Unauthorized Org2 registration rejected.
+- Final engine state verified after rejected transactions.
 
-`~/AeroEngine-Blockchain/chaincode/aeroengine`
-
-Go module: `github.com/Yassine-mounabih/AeroEngine-Blockchain/chaincode/aeroengine`
-
-Go version: `1.25.0`
-
-Direct dependencies:
-- `github.com/hyperledger/fabric-chaincode-go/v2 v2.0.0`
-- `github.com/hyperledger/fabric-contract-api-go/v2 v2.2.0`
-
-Current source layout:
-
-    chaincode/aeroengine/
-      go.mod
-      go.sum
-      chaincode/
-        authorization.go
-        contract.go
-        models.go
-        read_engine.go
-        read_engine_test.go
-        register_engine.go
-        register_engine_test.go
-        storage.go
-        storage_test.go
-        validation.go
-        validation_test.go
-
-Implemented locally:
-
-- `SmartContract` structure.
-- Domain models and status, priority and outcome constants.
-- `RegisterEngineInput` and `RequestMaintenanceInput`.
-- MSP authorization helpers using the transaction client's identity.
-- Input validation helpers.
-- Ledger storage helpers and composite-key handling.
-- `RegisterEngine`, including strict JSON decoding, uniqueness checks, input validation, Org1 operator and initial custodian assignment, chaincode-managed creator and timestamps, and ledger indexes.
-- `ReadEngine`.
-- `GetAllEngines`.
-
-Verification:
-
-From `chaincode/aeroengine`, the latest observed command was `go test -count=1 ./...`.
-
-The observed result was:
-
-`ok github.com/Yassine-mounabih/AeroEngine-Blockchain/chaincode/aeroengine/chaincode`
-
-Tests cover validation, storage, registration and read operations using local mock ledger implementations. They do not replace integration tests against a real Fabric network.
-
-Security checks previously performed:
-
-- No private-key PEM blocks were found in the Go source directory.
-- No generated cryptographic identity files were found in the project tree during the previous audit.
-- The root `.gitignore` was extended to exclude generated certificates, keystores and MSP material. Review its diff before committing.
-
-Not yet implemented:
-
-- `RequestMaintenance`
-- `RecordMaintenance`
-- `UpdateEngineStatus`
-- `TransferEngine`
-- `GetEngineHistory`
-- `GetMaintenanceHistory`
-- `GetMaintenanceRequests`
-- Chaincode `main.go` entry point
-- Live Fabric Gateway integration and deployment
-
-The approved `API_CONTRACT.md` is version 1.0 and defines ten operations: five writes and five queries. `GetMaintenanceRequests` is approved as the tenth operation.
-
-Important limitation:
-
-The current unit tests use local mocks. The custom chaincode has not yet been deployed and exercised against the existing two-organization Fabric network. Real client identity authorization, endorsement, commit behavior, history database behavior and cross-organization access remain to be verified.
+Live CLI tests used organization admin identities.
+Non-admin client identity testing remains pending.
 
 ## 10. Immediate next steps
 
-Proceed incrementally, checking terminal output after each step:
-
-1. Implement `RequestMaintenance` according to API Contract 1.0, including input validation, Org1 authorization, active-request checks, ledger storage and engine-state updates.
-2. Add unit tests for successful requests, invalid input, unauthorized callers, duplicate request IDs and active-request conflicts.
-3. Implement `GetMaintenanceRequests` as an Org1/Org2 query using the approved composite-key index.
-4. Implement `RecordMaintenance`, its input model, validation, append-only storage and tests.
-5. Implement `UpdateEngineStatus` and `TransferEngine` according to the approved status-transition and custody rules.
-6. Implement `GetMaintenanceHistory` and `GetEngineHistory`. Verify history database support on both peers before relying on `GetHistoryForKey`.
-7. Test authorization, invalid transitions, duplicate IDs, active-request constraints, monotonic flight metrics and cross-organization behavior.
-8. Add `main.go` to create and start the contract chaincode.
-9. Run the complete Go test suite and build the chaincode.
-10. Package, install, approve and commit `aeroengine` on `mychannel` with the agreed two-organization endorsement policy. Keep the existing `basic` chaincode untouched.
-11. Generate and use proper non-admin Org1 and Org2 client identities for backend Gateway connections.
-12. Integrate the Node.js backend (port 3000) with Fabric Gateway and implement the approved REST routes.
-13. Integrate the Streamlit frontend (port 8502) with the backend and test actual ledger read/write flows.
-14. Demonstrate engine registration, maintenance request, custody transfer, maintenance record, return transfer and queries from both organization contexts.
-15. Update README, architecture/design documentation, setup scripts, test evidence and the 10-minute demo plan.
-16. Review, commit and push from the local WSL Git checkout. Do not commit secrets or private identity material.
+1. Review, commit and push documentation changes.
+2. Open pull request from dev-blockchain into main.
+3. Request teammate review.
+4. Configure non-admin Fabric client identities.
+5. Integrate the backend with Fabric Gateway.
+6. Connect frontend business pages.
+7. Perform end-to-end application testing.
+8. Prepare final documentation and demonstration.
 
 ## 11. Collaboration and working style
 
@@ -336,7 +265,7 @@ Proceed incrementally, checking terminal output after each step:
 - Distinguish verified implementation from design proposals and future work.
 - If continuing in a new chat, use this document as the project handoff and first check the current local Git status and files before modifying anything.
 
-## 12. Development progress — Registration and read milestone (2026-11-27)
+## 12. Historical development progress — Registration and read milestone (2026-11-27)
 
 Completed locally on `dev-blockchain`:
 

@@ -31,3 +31,6 @@ channel-artifacts/
 
 # Windows downloaded-file metadata
 *:Zone.Identifier
+
+# Generated Go dependencies
+/chaincode/aeroengine/vendor/

@@ -1,7 +1,6 @@
 package chaincode
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -186,7 +185,7 @@ func TestGetEngineHistoryPreservesSnapshotsAndLedgerOrder(t *testing.T) {
 
 	// Iterator-owned buffers must not alias the returned raw snapshots.
 	stub.results[0].Value[0] = '['
-	if !bytes.Equal(result[0].Value, expected[0].Value) {
+	if !reflect.DeepEqual(result[0].Value, expected[0].Value) {
 		t.Fatal("returned snapshot aliases the iterator's value buffer")
 	}
 }
@@ -236,7 +235,7 @@ func TestGetEngineHistoryRetainsDeletionEvents(t *testing.T) {
 					t.Fatalf("incorrect event at position %d: %+v", i, entry)
 				}
 			}
-			if string(result[deletionIndex].Value) != "null" {
+			if !reflect.DeepEqual(result[deletionIndex].Value, json.RawMessage("null")) {
 				t.Fatalf("deletion value must be JSON null, got %s", result[deletionIndex].Value)
 			}
 			data, err := json.Marshal(result)

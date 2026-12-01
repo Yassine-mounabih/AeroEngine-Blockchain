@@ -1,7 +1,5 @@
 package chaincode
 
-import "encoding/json"
-
 // ============================================================
 // ENGINE
 // ============================================================
@@ -135,10 +133,10 @@ type CustodyTransferRecord struct {
 // ============================================================
 
 type EngineHistoryEntry struct {
-	TxID      string          `json:"txId"`
-	Timestamp string          `json:"timestamp"`
-	IsDelete  bool            `json:"isDelete"`
-	Value     json.RawMessage `json:"value"`
+	TxID      string      `json:"txId"`
+	Timestamp string      `json:"timestamp"`
+	IsDelete  bool        `json:"isDelete"`
+	Value     interface{} `json:"value"`
 }
 
 // ============================================================

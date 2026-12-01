@@ -227,3 +227,30 @@ type RequestMaintenanceInput struct {
 	Priority                 string   `json:"priority"`
 	SupportingEvidenceHashes []string `json:"supportingEvidenceHashes"`
 }
+
+// ============================================================
+// MAINTENANCE RECORD INPUT
+// ============================================================
+
+type RecordMaintenanceInput struct {
+	RecordID            string `json:"recordId"`
+	RequestID           string `json:"requestId"`
+	EngineID            string `json:"engineId"`
+	TechnicianReference string `json:"technicianReference"`
+	WorkOrderReference  string `json:"workOrderReference"`
+	MaintenanceType     string `json:"maintenanceType"`
+
+	Findings         string `json:"findings"`
+	ActionsPerformed string `json:"actionsPerformed"`
+
+	PartsReplaced []PartReplacement `json:"partsReplaced"`
+
+	FlightMinutesAtMaintenance int64 `json:"flightMinutesAtMaintenance"`
+	FlightCyclesAtMaintenance  int64 `json:"flightCyclesAtMaintenance"`
+
+	Outcome         string `json:"outcome"`
+	WorkCompletedAt string `json:"workCompletedAt"`
+
+	EvidenceHashes       []string `json:"evidenceHashes"`
+	RegulatoryReferences []string `json:"regulatoryReferences"`
+}

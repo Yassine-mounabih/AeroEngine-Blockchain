@@ -5,6 +5,7 @@ import streamlit as st
 from api_client import api_request, ApiError
 from engine_views import engine_registry, register_engine
 from maintenance_views import maintenance_requests
+from workflow_views import transfer_engine, update_engine_status
 
 st.set_page_config(
     page_title="AeroEngine Blockchain",
@@ -151,6 +152,7 @@ if organization == "Org1MSP":
         "Engine Registry",
         "Register Engine",
         "Maintenance Requests",
+        "Update Engine Status",
         "Transfer Engine",
         "Engine History"
     ]
@@ -249,6 +251,12 @@ elif page == "Register Engine":
 
 elif page == "Maintenance Requests":
     maintenance_requests(business_api, organization)
+
+elif page == "Transfer Engine":
+    transfer_engine(business_api, organization)
+
+elif page == "Update Engine Status":
+    update_engine_status(business_api, organization)
 
 else:
     st.header(page)

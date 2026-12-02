@@ -4,6 +4,7 @@ import streamlit as st
 
 from api_client import api_request, ApiError
 from engine_views import engine_registry, register_engine
+from maintenance_views import maintenance_requests
 
 st.set_page_config(
     page_title="AeroEngine Blockchain",
@@ -245,6 +246,9 @@ elif page == "Register Engine":
         register_engine(business_api)
     else:
         st.error("Only the airline can register engines.")
+
+elif page == "Maintenance Requests":
+    maintenance_requests(business_api, organization)
 
 else:
     st.header(page)

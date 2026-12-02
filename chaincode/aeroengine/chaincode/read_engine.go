@@ -30,16 +30,15 @@ func (s *SmartContract) ReadEngine(
 		return nil, err
 	}
 
-	engineID = strings.ToUpper(strings.TrimSpace(engineID))
-
-	if err := validateIdentifier(engineID, "engineId"); err != nil {
-		return nil, err
-	}
-
 	return readEngine(ctx.GetStub(), engineID)
 }
 
 func readEngine(stub ledgerStub, engineID string) (*Engine, error) {
+	engineID = strings.ToUpper(strings.TrimSpace(engineID))
+	if err := validateIdentifier(engineID, "engineId"); err != nil {
+		return nil, fmt.Errorf("VALIDATION_ERROR: %w", err)
+	}
+
 	key, err := engineKey(stub, engineID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create engine key: %w", err)

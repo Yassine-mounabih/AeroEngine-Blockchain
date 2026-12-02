@@ -1,6 +1,6 @@
 # AeroEngine-Blockchain — Fact Check & Project Handoff
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 Purpose: preserve verified project facts, current implementation state, decisions, and next steps when continuing in another ChatGPT chat.
 
 ## 1. Project overview
@@ -84,12 +84,7 @@ Private repository: `Yassine-mounabih/AeroEngine-Blockchain`
 
 User's GitHub account: `KhalilAbboud`. GitHub CLI authentication and `gh auth setup-git` were configured in WSL. User has WRITE permission.
 
-At last known remote inspection:
-- `dev-blockchain`: `05e8f446387c4331d452eafb7c934790c633684f`
-- `dev-application`: `26ee9ebcbac521354dada7b12d11dc90457b0397`
-- `main`: `05e8f446387c4331d452eafb7c934790c633684f`
-
-A recent `git pull --ff-only origin dev-blockchain` failed due to a transient WSL DNS failure (`Could not resolve host: github.com`). Do not assume this is an authentication problem. Retry only when network/DNS is working and needed. Avoid destructive Git commands. The user prefers to run commands locally and share output; do not push or commit on their behalf unless explicitly asked.
+Reviewed integration baselines: `dev-blockchain` commit `90765c9`, `dev-application` commit `8a5c350`. A pull request into `main` was submitted; merge status is not assumed. Check the current branch and working tree before changing files.
 
 ## 6. Fixed project naming and application configuration
 
@@ -130,7 +125,7 @@ The backend will use Hyperledger Fabric Gateway. The frontend will call the back
 - **Org1MSP (airline):** registers engines, requests maintenance, consults engine and maintenance history, initiates transfer to the maintenance provider when a valid maintenance request exists.
 - **Org2MSP (maintenance company):** records maintenance work, updates maintenance-related engine condition/status, consults records, and returns custody to the airline after recording completed maintenance.
 - Custody transfer represents physical custody, not legal ownership. The airline remains the operator.
-- Initial chaincode endorsement policy for the custom chaincode is intended to be:
+- The committed v1.0 chaincode endorsement policy is:
   ```text
   AND('Org1MSP.peer','Org2MSP.peer')
   ```
@@ -140,9 +135,9 @@ The backend will use Hyperledger Fabric Gateway. The frontend will call the back
 - For the final backend, use separate non-admin client identities for Org1 and Org2. Do not use admin identities as application identities. Fine-grained employee roles can later use Fabric CA certificate attributes.
 - Never commit wallets, private keys, certificates containing private material, `.env`, or identity files. Keep private identity material local. Do not expose Docker socket or copy private keys to the teammate.
 
-## 8. Domain model and business rules (design draft; refine before finalizing)
+## 8. Domain model and business rules
 
-Proposed entities:
+Implemented entities:
 
 - `Engine`
 - `MaintenanceRequest`
@@ -160,7 +155,7 @@ TotalFlightMinutes, TotalFlightCycles,
 OperatorMSP, CustodianMSP,
 OperationalStatus, MaintenanceStatus,
 ActiveMaintenanceRequestID, LastMaintenanceRequestID,
-LastMaintenanceRecordID, Location, StatusReason,
+LastMaintenanceRecordID, Location, StatusReason, StatusEvidenceHash,
 CreatedAt, UpdatedAt, CreatedBy, UpdatedBy
 ```
 
@@ -210,9 +205,9 @@ Permitted transfer directions:
 
 ### History
 
-`EngineHistoryEntry` should capture `TxID`, timestamp, delete flag, and raw value. `GetHistoryForKey` requires peer history database support; verify this setting on both peers before relying on it.
+`EngineHistoryEntry` should capture `TxID`, timestamp, delete flag, and raw value. `GetHistoryForKey` requires peer history database support; both peer settings and queries were verified during integration hardening.
 
-### Important invariants to implement
+### Business invariants
 
 - Engine IDs and serial numbers must be unique.
 - At most one active maintenance request per engine.
@@ -224,7 +219,7 @@ Permitted transfer directions:
 - After maintenance, custody can be returned to Org1; operational status remains determined by the maintenance outcome.
 - Use Fabric transaction timestamps for ledger event times; keep claimed work completion time separate and validate it.
 - Store document/photo contents off-chain; store SHA-256 evidence hashes on-chain.
-- Define and test a coherent state transition table before implementing all transaction functions.
+- Follow the status transition matrix in API Contract 1.0; repeated `UNSERVICEABLE` via `UpdateEngineStatus` returns `CONFLICT`.
 
 ## 9. Current implementation and verification
 
@@ -241,18 +236,25 @@ Permitted transfer directions:
 - Final engine state verified after rejected transactions.
 
 Live CLI tests used organization admin identities.
-Non-admin client identity testing remains pending.
+Non-admin client identity testing passed during integration hardening; see verified results below.
 
-## 10. Immediate next steps
+## 10. Integration hardening and next steps
 
-1. Review, commit and push documentation changes.
-2. Open pull request from dev-blockchain into main.
-3. Request teammate review.
-4. Configure non-admin Fabric client identities.
-5. Integrate the backend with Fabric Gateway.
-6. Connect frontend business pages.
-7. Perform end-to-end application testing.
-8. Prepare final documentation and demonstration.
+- Correct invalid ReadEngine identifiers to return VALIDATION_ERROR.
+- Require explicit non-null registration flight counters; accept zero.
+- Keep repeated UNSERVICEABLE updates rejected with CONFLICT; communicate the clarification to both members.
+- Run regression tests and upgrade aeroengine to version 1.1, sequence 2 on the existing channel, retaining the ledger and policy.
+- Verify dedicated non-admin identities, both peer history configurations and endorsement policy. Record actual local results only after verification.
+- Integrate the Node Gateway backend and Streamlit pages, then run end-to-end application tests.
+
+### Verified integration hardening results
+
+- `aeroengine` version 1.1, sequence 2 committed with the exact two-organization endorsement policy on both peers. Original ENGINE-001 and its six history snapshots preserved.
+- Both peer history database configurations and live history queries passed.
+- Dedicated non-admin demo-account identities selected from the existing test-network User1 client MSPs, one per organization; permitted reads and full write workflow passed using synthetic engine `SMOKE-20261202230715-5826`.
+- Invalid identifiers and missing/null flight counters rejected with `VALIDATION_ERROR`; explicit zero accepted. Repeated `UNSERVICEABLE` update rejected with `CONFLICT`; unauthorized writes rejected with `FORBIDDEN`.
+- The Gateway peer addresses remain localhost:7051 and localhost:9051 with TLS server names peer0.org1.example.com and peer0.org2.example.com. Identity paths are shared locally only; no identity material is in Git.
+- Application-side Gateway and Streamlit integration remain pending end-to-end verification.
 
 ## 11. Collaboration and working style
 
@@ -264,50 +266,3 @@ Non-admin client identity testing remains pending.
 - Do not assume a command succeeded just because it was provided; verify outputs.
 - Distinguish verified implementation from design proposals and future work.
 - If continuing in a new chat, use this document as the project handoff and first check the current local Git status and files before modifying anything.
-
-## 12. Historical development progress — Registration and read milestone (2026-11-27)
-
-Completed locally on `dev-blockchain`:
-
-- Added `RegisterEngineInput` and `RequestMaintenanceInput` to `models.go`.
-- Added the `SmartContract` structure in `contract.go`.
-- Implemented `RegisterEngine` in `register_engine.go`.
-- Added strict JSON decoding and rejection of unknown fields.
-- Added engine ID and serial number uniqueness checks.
-- Added registration validation, including manufacture date, aircraft identification, flight metrics and operational status.
-- Chaincode assigns `OperatorMSP` and `CustodianMSP` to Org1MSP during registration.
-- Creator identity and timestamps are assigned by chaincode.
-- Engine and serial-number indexes are written to the ledger.
-- Implemented `ReadEngine` and `GetAllEngines` in `read_engine.go`.
-
-Tests cover registration, duplicate identifiers, invalid registration data, system-managed field injection, storage, validation and read operations.
-
-Latest observed test command, run from `chaincode/aeroengine`:
-
-`go test -count=1 ./...`
-
-Latest observed result:
-
-`ok github.com/Yassine-mounabih/AeroEngine-Blockchain/chaincode/aeroengine/chaincode`
-
-Important limitation:
-
-Tests use local mock ledger implementations. The custom chaincode has not yet been deployed or invoked on the actual two-organization Fabric network. Authorization, endorsement, real ledger behavior and cross-organization access still require integration testing.
-
-Current chaincode files:
-
-- `models.go`
-- `authorization.go`
-- `validation.go`
-- `validation_test.go`
-- `storage.go`
-- `storage_test.go`
-- `contract.go`
-- `register_engine.go`
-- `register_engine_test.go`
-- `read_engine.go`
-- `read_engine_test.go`
-
-Next:
-
-Implement `RequestMaintenance` according to API Contract 1.0, then implement `GetMaintenanceRequests` and continue with the maintenance and custody workflow.

@@ -289,3 +289,12 @@ func TestGetAllEnginesRejectsInvalidRecord(t *testing.T) {
 		t.Fatal("expected invalid engine record to be rejected")
 	}
 }
+
+func TestReadEngineInvalidIdentifierPrefix(t *testing.T) {
+	for _, id := range []string{"", "   ", "INVALID/ID"} {
+		_, err := readEngine(newTestLedgerStub(), id)
+		if err == nil || !strings.HasPrefix(err.Error(), "VALIDATION_ERROR:") {
+			t.Errorf("id %q: expected VALIDATION_ERROR, got %v", id, err)
+		}
+	}
+}

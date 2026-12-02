@@ -73,6 +73,18 @@ func registerEngine(
 		return nil, fmt.Errorf("VALIDATION_ERROR: invalid trailing JSON data: %w", err)
 	}
 
+	// Zero is valid, but both counters must be present and non-null.
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(inputJSON), &raw); err != nil {
+		return nil, fmt.Errorf("VALIDATION_ERROR: %w", err)
+	}
+	for _, field := range []string{"totalFlightMinutes", "totalFlightCycles"} {
+		value, exists := raw[field]
+		if !exists || strings.TrimSpace(string(value)) == "null" {
+			return nil, fmt.Errorf("VALIDATION_ERROR: %s is required", field)
+		}
+	}
+
 	// Normalize user-provided strings.
 	input.EngineID = strings.ToUpper(strings.TrimSpace(input.EngineID))
 	input.Manufacturer = strings.TrimSpace(input.Manufacturer)

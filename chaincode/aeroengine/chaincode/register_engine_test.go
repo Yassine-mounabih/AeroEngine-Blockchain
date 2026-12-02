@@ -1,6 +1,7 @@
 package chaincode
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -185,5 +186,51 @@ func TestRegisterEngineNormalizesIdentifiers(t *testing.T) {
 
 	if engine.EngineID != "ENGINE-001" {
 		t.Errorf("expected normalized engine ID, got %q", engine.EngineID)
+	}
+}
+
+func TestRegisterEngineRequiredFlightCounters(t *testing.T) {
+	for _, field := range []string{"totalFlightMinutes", "totalFlightCycles"} {
+		for _, mode := range []string{"missing", "null"} {
+			t.Run(field+"/"+mode, func(t *testing.T) {
+				var input map[string]interface{}
+				if err := json.Unmarshal([]byte(validRegistrationJSON()), &input); err != nil {
+					t.Fatal(err)
+				}
+				if mode == "missing" {
+					delete(input, field)
+				} else {
+					input[field] = nil
+				}
+				encoded, err := json.Marshal(input)
+				if err != nil {
+					t.Fatal(err)
+				}
+				stub := newTestLedgerStub()
+				_, err = registerEngine(stub, registrationTestTime, "org1-client", string(encoded))
+				if err == nil || !strings.HasPrefix(err.Error(), "VALIDATION_ERROR:") || !strings.Contains(err.Error(), field) {
+					t.Fatalf("expected required-field validation for %s, got %v", field, err)
+				}
+				if len(stub.state) != 0 {
+					t.Fatal("invalid input changed ledger")
+				}
+			})
+		}
+	}
+	var input map[string]interface{}
+	if err := json.Unmarshal([]byte(validRegistrationJSON()), &input); err != nil {
+		t.Fatal(err)
+	}
+	input["totalFlightMinutes"], input["totalFlightCycles"] = 0, 0
+	encoded, err := json.Marshal(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine, err := registerEngine(newTestLedgerStub(), registrationTestTime, "org1-client", string(encoded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if engine.TotalFlightMinutes != 0 || engine.TotalFlightCycles != 0 {
+		t.Fatal("zero counters not preserved")
 	}
 }

@@ -2,6 +2,9 @@ import os
 import requests
 import streamlit as st
 
+from api_client import api_request, ApiError
+from engine_views import engine_registry, register_engine
+
 st.set_page_config(
     page_title="AeroEngine Blockchain",
     page_icon="✈️",
@@ -23,6 +26,22 @@ if "user" not in st.session_state:
 def logout():
     st.session_state.token = None
     st.session_state.user = None
+
+
+def business_api(method, path, payload=None):
+    try:
+        return api_request(
+            API_URL,
+            st.session_state.token,
+            method,
+            path,
+            payload
+        )
+    except ApiError as error:
+        if error.status == 401:
+            logout()
+            st.rerun()
+        raise
 
 
 def login_page():
@@ -217,6 +236,15 @@ if page == "Dashboard":
         )
 
     st.warning("Business transactions require Fabric integration.")
+
+elif page == "Engine Registry":
+    engine_registry(business_api)
+
+elif page == "Register Engine":
+    if organization == "Org1MSP":
+        register_engine(business_api)
+    else:
+        st.error("Only the airline can register engines.")
 
 else:
     st.header(page)

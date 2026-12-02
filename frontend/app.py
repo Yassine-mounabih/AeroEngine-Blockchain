@@ -6,6 +6,7 @@ from api_client import api_request, ApiError
 from engine_views import engine_registry, register_engine
 from maintenance_views import maintenance_requests
 from workflow_views import transfer_engine, update_engine_status
+from record_views import record_maintenance
 
 st.set_page_config(
     page_title="AeroEngine Blockchain",
@@ -257,6 +258,9 @@ elif page == "Transfer Engine":
 
 elif page == "Update Engine Status":
     update_engine_status(business_api, organization)
+
+elif page == "Record Maintenance":
+    record_maintenance(business_api, organization)
 
 else:
     st.header(page)

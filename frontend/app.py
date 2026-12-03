@@ -8,6 +8,7 @@ from maintenance_views import maintenance_requests
 from workflow_views import transfer_engine, update_engine_status
 from record_views import record_maintenance
 from history_views import engine_history, maintenance_history
+from dashboard_views import dashboard_statistics
 
 st.set_page_config(
     page_title="AeroEngine Blockchain",
@@ -252,6 +253,8 @@ if page == "Dashboard":
         st.success("Fabric read access verified for your organization.")
     else:
         st.warning("Business transactions require a working Fabric connection.")
+
+    dashboard_statistics(business_api, health, organization)
 
 elif page == "Engine Registry":
     engine_registry(business_api)

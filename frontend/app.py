@@ -7,6 +7,7 @@ from engine_views import engine_registry, register_engine
 from maintenance_views import maintenance_requests
 from workflow_views import transfer_engine, update_engine_status
 from record_views import record_maintenance
+from history_views import engine_history, maintenance_history
 
 st.set_page_config(
     page_title="AeroEngine Blockchain",
@@ -155,7 +156,8 @@ if organization == "Org1MSP":
         "Maintenance Requests",
         "Update Engine Status",
         "Transfer Engine",
-        "Engine History"
+        "Engine History",
+        "Maintenance History"
     ]
 
 elif organization == "Org2MSP":
@@ -168,7 +170,8 @@ elif organization == "Org2MSP":
         "Record Maintenance",
         "Update Engine Status",
         "Transfer Engine",
-        "Engine History"
+        "Engine History",
+        "Maintenance History"
     ]
 
 else:
@@ -261,6 +264,12 @@ elif page == "Update Engine Status":
 
 elif page == "Record Maintenance":
     record_maintenance(business_api, organization)
+
+elif page == "Engine History":
+    engine_history(business_api)
+
+elif page == "Maintenance History":
+    maintenance_history(business_api)
 
 else:
     st.header(page)

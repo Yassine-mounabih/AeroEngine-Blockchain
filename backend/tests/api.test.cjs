@@ -534,4 +534,123 @@ test("AeroEngine backend API", async t => {
         );
     });
 
+
+    // Advanced business validation tests
+
+    const advanced = [
+        ["Invalid calendar date",
+            "airline", "POST", "/engines",
+            { ...registration, manufactureDate: "2024-02-30" }],
+
+        ["Future manufacture date",
+            "airline", "POST", "/engines",
+            { ...registration, manufactureDate: "9999-01-01" }],
+
+        ["Missing unserviceable reason",
+            "airline", "POST", "/engines",
+            { ...registration, operationalStatus: "UNSERVICEABLE" }],
+
+        ["Incomplete aircraft assignment",
+            "airline", "POST", "/engines",
+            { ...registration, aircraftMsn: "MSN123" }],
+
+        ["Invalid registration evidence hash",
+            "airline", "POST", "/engines",
+            { ...registration, statusEvidenceHash: "invalid" }],
+
+        ["Excessive manufacturer length",
+            "airline", "POST", "/engines",
+            { ...registration, manufacturer: "A".repeat(129) }],
+
+        ["Invalid optional location type",
+            "airline", "POST", "/engines",
+            { ...registration, location: 123 }],
+
+        ["Invalid supporting evidence",
+            "airline", "POST",
+            `/engines/${engineId}/maintenance/request`,
+            {
+                ...maintenanceRequest,
+                supportingEvidenceHashes: ["invalid"]
+            }],
+
+        ["Empty work scope",
+            "airline", "POST",
+            `/engines/${engineId}/maintenance/request`,
+            { ...maintenanceRequest, workScope: [] }],
+
+        ["Invalid replaced parts array",
+            "maintenance", "POST",
+            `/engines/${engineId}/maintenance`,
+            { ...maintenanceRecord, partsReplaced: "invalid" }],
+
+        ["Missing part number",
+            "maintenance", "POST",
+            `/engines/${engineId}/maintenance`,
+            {
+                ...maintenanceRecord,
+                partsReplaced: [{ installedSerialNumber: "NEW-1" }]
+            }],
+
+        ["Unknown replaced part field",
+            "maintenance", "POST",
+            `/engines/${engineId}/maintenance`,
+            {
+                ...maintenanceRecord,
+                partsReplaced: [{ partNumber: "PART-1", unknown: true }]
+            }],
+
+        ["Invalid completion timestamp",
+            "maintenance", "POST",
+            `/engines/${engineId}/maintenance`,
+            { ...maintenanceRecord, workCompletedAt: "invalid" }],
+
+        ["Future completion timestamp",
+            "maintenance", "POST",
+            `/engines/${engineId}/maintenance`,
+            {
+                ...maintenanceRecord,
+                workCompletedAt: "9999-01-01T00:00:00Z"
+            }],
+
+        ["Invalid regulatory references",
+            "maintenance", "POST",
+            `/engines/${engineId}/maintenance`,
+            { ...maintenanceRecord, regulatoryReferences: [123] }]
+    ];
+
+    for (const [
+        name, username, method, path, body
+    ] of advanced) {
+        await t.test(name, async () => {
+            const before = calls.length;
+
+            const result = await request(
+                method, path, body, tokens[username]
+            );
+
+            assert.equal(result.status, 400);
+            assert.equal(
+                result.body.error.code,
+                "VALIDATION_ERROR"
+            );
+
+            assert.equal(calls.length, before);
+        });
+    }
+
+    await t.test("Accept explicit zero flight counters", async () => {
+        const input = {
+            ...registration,
+            totalFlightMinutes: 0,
+            totalFlightCycles: 0
+        };
+
+        await success(
+            "airline", "POST", "/engines",
+            input, 201, "submit", "RegisterEngine",
+            [JSON.stringify(input)]
+        );
+    });
+
 });

@@ -13,6 +13,13 @@ const {
     requireOrganization
 } = require("../utils/validation.cjs");
 
+const {
+    validateRegistration,
+    validateMaintenanceRequest,
+    validateMaintenanceRecord,
+    validateStatusUpdate
+} = require("../utils/business_validation.cjs");
+
 const router = express.Router();
 
 const ORG1 = "Org1MSP";
@@ -73,6 +80,8 @@ router.post("/", handle(201, async req => {
         invalid("Invalid initial operational status");
     }
 
+    validateRegistration(input);
+
     return fabric.submit(
         req.user,
         "RegisterEngine",
@@ -126,6 +135,8 @@ router.post("/:id/maintenance/request", handle(201, async req => {
     if (!["NORMAL", "HIGH", "AOG"].includes(input.priority)) {
         invalid("Invalid maintenance priority");
     }
+
+    validateMaintenanceRequest(input);
 
     return fabric.submit(
         req.user,
@@ -187,6 +198,8 @@ router.post("/:id/maintenance", handle(201, async req => {
         invalid("Invalid maintenance outcome");
     }
 
+    validateMaintenanceRecord(input);
+
     return fabric.submit(
         req.user,
         "RecordMaintenance",
@@ -229,6 +242,8 @@ router.patch("/:id/status", handle(200, async req => {
         default:
             invalid("Status cannot be set by UpdateEngineStatus");
     }
+
+    validateStatusUpdate(req.body);
 
     return fabric.submit(
         req.user,

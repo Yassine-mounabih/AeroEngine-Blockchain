@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const express = require("express");
 const helmet = require("helmet");
+const fabric = require("./services/fabric.cjs");
 
 const authRoutes = require("./routes/auth.cjs");
 const engineRoutes = require("./routes/engines.cjs");
@@ -26,7 +27,36 @@ app.get("/", (req, res) => {
 app.get("/api/health", (req, res) => {
     res.json({
         backend: "online",
-        blockchain: "not_connected",
+        blockchain: "not_checked",
+        channel: process.env.CHANNEL_NAME,
+        chaincode: process.env.CHAINCODE_NAME
+    });
+});
+
+app.get("/api/health/fabric", authenticate, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
+    let blockchain = "not_connected";
+
+    try {
+        const engines = await fabric.evaluate(
+            req.user,
+            "GetAllEngines"
+        );
+
+        if (Array.isArray(engines)) {
+            blockchain = "connected";
+        }
+
+    } catch (error) {
+        if (error.code === "FABRIC_NOT_CONFIGURED") {
+            blockchain = "not_configured";
+        }
+    }
+
+    res.json({
+        backend: "online",
+        blockchain,
         channel: process.env.CHANNEL_NAME,
         chaincode: process.env.CHAINCODE_NAME
     });
@@ -65,7 +95,9 @@ app.use((err, req, res, next) => {
     });
 });
 
-const server = app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST);
+
+server.on("listening", () => {
     console.log(`AeroEngine API running on http://${HOST}:${PORT}`);
 });
 
@@ -73,3 +105,28 @@ server.on("error", (err) => {
     console.error(`Server startup failed: ${err.code}`);
     process.exit(1);
 });
+
+
+let shuttingDown = false;
+
+function shutdown() {
+    if (shuttingDown) return;
+
+    shuttingDown = true;
+
+    const timer = setTimeout(() => {
+        fabric.closeConnections();
+        process.exit(1);
+    }, 110000);
+
+    timer.unref();
+
+    server.close(() => {
+        clearTimeout(timer);
+        fabric.closeConnections();
+        process.exit(0);
+    });
+}
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

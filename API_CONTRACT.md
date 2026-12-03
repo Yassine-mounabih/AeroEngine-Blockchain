@@ -39,55 +39,22 @@ The teammate's application-side review and the blockchain developer's approval a
 | # | Teammate proposal | Review against current Go work | Approved disposition |
 |---:|---|---|---|
 | 1 | Keep four-argument `UpdateEngineStatus`; infer category from enum | Preserves the already-agreed signature. Operational and maintenance enums are distinct. | Approved |
-| 2 | Org1 supplies `requestId`; Org2 supplies `recordId` | Matches the input design in Draft 0.1. Neither is currently implemented as a transaction. | Approved |
+| 2 | Org1 supplies `requestId`; Org2 supplies `recordId` | Caller-supplied IDs are validated and stored by the implemented transactions. | Approved |
 | 3 | Generate `transferId` from Fabric transaction ID | Compatible with `GetTxID()` and guarantees transaction-scoped uniqueness. | Approved |
 | 4 | Evidence hashes optional for academic demo | Compatible with `RegisterEngine`, which already allows an empty `statusEvidenceHash` and validates it if supplied. | Approved |
-| 5 | Operational status permission follows current custodian | Coherent with physical custody and current `CustodianMSP` field. Retirement remains Org1-only. | Approved; implement rules in Section 7 |
+| 5 | Operational status permission follows current custodian | Coherent with physical custody and current `CustodianMSP` field. Retirement remains Org1-only. | Approved; see Section 7 |
 | 6 | Maintenance completion only from `IN_PROGRESS` | Matches the existing state-flow design. `AWAITING_PARTS` must return to `IN_PROGRESS` first. | Approved |
 | 7 | Verify history database on both peers | Required for `GetHistoryForKey` to work on both organizations' peers. | Approved |
-| 8 | Error prefixes: `VALIDATION_ERROR`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` | Current Go helpers return ordinary unprefixed errors. Implementation work is required. | Approved |
-| 9 | Approve `{data: ...}` / `{error: ...}` REST envelope and HTTP status mapping | Compatible with the backend skeleton; not implemented yet. | Approved |
-| 10 | JWT authentication and bcrypt password hashing; map accounts to non-admin Fabric identities | Backend currently has no authentication implementation. Identity granularity must be clarified for individual traceability. | Approved; see Section 11 |
+| 8 | Error prefixes: `VALIDATION_ERROR`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` | Stable prefixes classify business errors; internal failures remain unclassified. | Approved |
+| 9 | Approve `{data: ...}` / `{error: ...}` REST envelope and HTTP status mapping | REST envelope and HTTP mapping are the integration contract. | Approved |
+| 10 | JWT authentication and bcrypt password hashing; map accounts to non-admin Fabric identities | JWT/bcrypt authentication exists on the application branch; use separate non-admin Fabric identities. | Approved; see Section 11 |
 | 11 | Defer pagination for initial demonstration | Acceptable for a small academic dataset, subject to peer `totalQueryLimit`. | Approved for demo |
 | 12 | Validate `workCompletedAt`; generate `recordedAt` from Fabric transaction timestamp | Matches the existing distinction between claimed work completion and ledger recording time. | Approved |
 | 13 | Add `GetMaintenanceRequests` and `GET /engines/:id/maintenance/requests` | Fills a real gap: Org2 needs to read requested scope/reason/priority before starting work. Adds one operation and one route. | Approved by both members; included in the ten-operation baseline |
 
-### 2.1 Review of current implementation and implementation gaps
+### 2.1 Implementation baseline
 
-The following Go work has been shared and verified locally through terminal output:
-
-- `Engine`, `MaintenanceRequest`, `PartReplacement`, `MaintenanceRecord`, `CustodyTransferRecord`, `EngineHistoryEntry`.
-- `RegisterEngineInput`.
-- `Org1MSP`, `Org2MSP`, `requireMSP`, `requireOrganization`.
-- Shared validators.
-- Composite-key and JSON storage helpers.
-- `SmartContract`.
-- `RegisterEngine`, `ReadEngine`, `GetAllEngines`.
-- Unit tests for validators, storage, registration and read helpers.
-
-These contract methods already have the agreed signatures:
-
-```go
-RegisterEngine(ctx contractapi.TransactionContextInterface, inputJSON string) (*Engine, error)
-ReadEngine(ctx contractapi.TransactionContextInterface, engineID string) (*Engine, error)
-GetAllEngines(ctx contractapi.TransactionContextInterface) ([]*Engine, error)
-```
-
-Their signatures must not be changed.
-
-The current local implementation has **not** yet implemented:
-
-- `RequestMaintenance`
-- `RecordMaintenance`
-- `UpdateEngineStatus`
-- `TransferEngine`
-- `GetEngineHistory`
-- `GetMaintenanceHistory`
-- chaincode entry point and live deployment
-
-`RequestMaintenanceInput` is present in `chaincode/aeroengine/chaincode/models.go`; `gofmt` and `go test -count=1 ./...` completed successfully after its addition. `RecordMaintenanceInput` has not yet been added.
-
-The current helpers return ordinary errors. The four stable chaincode error prefixes in Section 9 still need implementation.
+All ten Go transactions and the chaincode entry point are implemented. The first deployment (version 1.0, sequence 1) passed initial live CLI tests on both organizations on 2026-12-01, including the complete maintenance/custody workflow and authorization rejection tests. Those tests used organization administrator identities. Transaction names, signatures, JSON fields and REST routes remain unchanged in the integration hardening revision.
 
 ## 3. Chaincode transaction contract
 
@@ -289,7 +256,7 @@ Required: `engineId`, `manufacturer`, `model`, `serialNumber`, `manufactureDate`
 
 Optional: `aircraftMsn`, `aircraftRegistration` (must be supplied together), `location`, `statusReason`, `statusEvidenceHash`.
 
-Rules: initial status cannot be `RETIRED`; flight metrics cannot be negative; manufacture date must be `YYYY-MM-DD` and not in the future; a reason is required for initial `UNSERVICEABLE`; an evidence hash is optional but must be 64 hexadecimal SHA-256 characters when supplied.
+Rules: initial status cannot be `RETIRED`; both flight counters must be explicitly supplied as non-null integers (zero is valid); flight metrics cannot be negative; manufacture date must be `YYYY-MM-DD` and not in the future; a reason is required for initial `UNSERVICEABLE`; an evidence hash is optional but must be 64 hexadecimal SHA-256 characters when supplied.
 
 ### 5.2 RequestMaintenanceInput — `POST /engines/:id/maintenance/request`
 
@@ -767,7 +734,8 @@ Custody represents physical possession/responsibility, not legal ownership. `ope
 
 | Current | Next | Function | Rule |
 |---|---|---|---|
-| `SERVICEABLE` | `UNSERVICEABLE` | `UpdateEngineStatus` | Only current custodian; reason required; evidence hash optional ||
+| `SERVICEABLE` | `UNSERVICEABLE` | `UpdateEngineStatus` | Only current custodian; reason required; evidence hash optional |
+| `UNSERVICEABLE` | `UNSERVICEABLE` | `UpdateEngineStatus` | Rejected with `CONFLICT`; no status or audit update is written |
 | `UNSERVICEABLE` | `SERVICEABLE` | `RecordMaintenance` only | Only completed record with outcome `SERVICEABLE` |
 | `SERVICEABLE` or `UNSERVICEABLE` | `RETIRED` | `UpdateEngineStatus` | Org1 only; Org1 must be current custodian; no active request |
 | `RETIRED` | Any other status | Not allowed | Retirement is terminal |
@@ -784,7 +752,7 @@ UpdateEngineStatus(ctx, engineID, newStatus, reason, evidenceHash)
 
 The `newStatus` enum determines which field changes:
 
-- `UNSERVICEABLE`: changes `operationalStatus`; caller must be the current custodian (Org1 or Org2); reason required; evidence optional.
+- `UNSERVICEABLE`: changes `operationalStatus` only from `SERVICEABLE`; caller must be the current custodian (Org1 or Org2); reason required; evidence optional. Repeating `UNSERVICEABLE` via this method returns `CONFLICT` (HTTP 409). `RecordMaintenance` may still record an `UNSERVICEABLE` outcome on an already-unserviceable engine.
 - `RETIRED`: changes `operationalStatus`; Org1 only, Org1 must hold custody, and there must be no active maintenance request.
 - `IN_PROGRESS`: changes `maintenanceStatus`; Org2 only, Org2 must hold custody, engine must be `AWAITING_MAINTENANCE_START` or `AWAITING_PARTS`, and an active request must exist. Also update its request status to `IN_PROGRESS`.
 - `AWAITING_PARTS`: changes `maintenanceStatus`; Org2 only, Org2 must hold custody, engine must currently be `IN_PROGRESS`, and an active request must exist.
@@ -879,7 +847,7 @@ REST error envelope:
 }
 ```
 
-The four chaincode prefixes must be implemented in Go. Current validation, registration and authorization helpers still return ordinary errors without these prefixes.
+Business errors use the four stable prefixes above. Invalid `ReadEngine` identifiers return `VALIDATION_ERROR`; a valid but missing engine returns `NOT_FOUND`. Unclassified internal failures map to `INTERNAL_ERROR`.
 
 ## 10. History queries and Gateway behavior
 
@@ -889,7 +857,7 @@ The four chaincode prefixes must be implemented in Go. Current validation, regis
 - Map each result to `EngineHistoryEntry`: `txId`, `timestamp`, `isDelete`, `value`.
 - Preserve the complete historical Engine JSON in `value`; deletion entries use JSON `null`.
 - Fabric history is returned newest-to-oldest.
-- `GetHistoryForKey` requires `core.ledger.history.enableHistoryDatabase=true` on the peer executing the query. Verify this configuration on **both** Org1 and Org2 peers.
+- `GetHistoryForKey` requires `ledger.history.enableHistoryDatabase: true` (or `CORE_LEDGER_HISTORY_ENABLEHISTORYDATABASE=true`) on the peer executing the query. Verify this configuration on **both** Org1 and Org2 peers.
 - History is read-only; do not use history queries in a state-changing transaction.
 
 ### 10.2 Maintenance history
@@ -958,53 +926,29 @@ Reuse Gateway/gRPC connections safely and close them on controlled server shutdo
 
 ## 12. Implementation status and next steps
 
-### Verified local implementation
-
-- Models and JSON tags described in Section 4.
-- `RegisterEngineInput`.
-- MSP authorization helpers.
-- Validation helpers and tests.
-- Storage helpers and tests.
-- `SmartContract`.
-- `RegisterEngine`, `ReadEngine`, `GetAllEngines`.
-- All validation, storage, registration and read unit tests passed using local mocks.
-
-### Application-side status reported by the teammate and checked against the latest remote branch
-
-- Latest observed `dev-application` HEAD: `8a5c3508e2d3512c115d4c3ed095f35b25937b74` (commit message: add maintenance request query as tenth business API endpoint).
-- Latest observed `dev-blockchain` HEAD before final contract/source commit: `2cbfc316017b7a4b991ca9b18cdc9eb2bfa80aa7`; it contains Draft 0.1 of `API_CONTRACT.md`, while the current Go source remains local and unpushed.
-- The remote backend contains JWT authentication, bcryptjs password verification, server-side account-to-organization mapping, and authenticated engine routes.
-- Both demonstration accounts (`airline` / Org1MSP and `maintenance` / Org2MSP) were reported tested by the application developer.
-- Streamlit login/logout and organization-specific navigation/dashboards were reported tested by the application developer.
-- The ten business route handlers are currently placeholders that return HTTP 503 until Fabric Gateway integration is implemented. This was confirmed by reading `backend/src/routes/engines.cjs` on `dev-application`.
-- The backend's `/api/health` currently reports `blockchain: not_connected`; live Gateway integration and actual chaincode authorization remain pending.
-- The application developer reports `npm audit` has zero known vulnerabilities. This is a teammate-reported result, not independently rerun here.
-
-### Not yet verified or implemented
-
-- `RequestMaintenanceInput` was added to the correct `models.go` and the full Go package test command passed after the change.
-- `RecordMaintenanceInput` still needs to be added.
-- `RequestMaintenance`, `RecordMaintenance`, `UpdateEngineStatus`, `TransferEngine`, `GetEngineHistory`, `GetMaintenanceHistory` are not implemented yet.
-- `GetMaintenanceRequests` is approved as the tenth query but is not implemented yet.
-- Stable error prefixes are not implemented yet.
-- Chaincode entry point, packaging, lifecycle deployment, live integration, Gateway backend and REST authentication are not implemented yet.
-
-Unit tests with local mocks do not establish real Fabric identity authorization, endorsement, MVCC behavior, peer query limits, history database configuration or Gateway connectivity. These must be integration-tested on the existing two-organization network.
+- Blockchain baseline: `dev-blockchain` commit `90765c9`; all ten operations implemented and tested on the existing two-organization network with admin CLI identities. Version 1.0, sequence 1 was committed with both organizations' approval.
+- Application baseline: `dev-application` commit `8a5c350`; authentication and ten matching REST route placeholders are present. Gateway integration is application-side work in progress.
+- Integration hardening: invalid `ReadEngine` identifiers use `VALIDATION_ERROR`; both registration counters must be present and non-null, and explicit zero is valid. Repeating `UNSERVICEABLE` via `UpdateEngineStatus` returns `CONFLICT`, consistent with the existing code and regression tests. No API signature changes.
+- Upgrade completed: chaincode version 1.1, sequence 2, same name, channel and endorsement policy. See the verified results below.
 
 ## 13. Approval status and remaining operational checks
 
-Both project members have approved the API and business-rule decisions in this document. Specifically, the four-argument `UpdateEngineStatus` signature and enum-inference rules, caller-supplied request and record IDs, transaction-generated transfer ID, optional evidence hashes, custodian-based operational status permissions, completion only from `IN_PROGRESS`, stable error prefixes, REST envelopes/status mapping, JWT/bcrypt authentication, per-account non-admin Fabric identity mapping, deferred pagination, Fabric-generated `recordedAt`, and the tenth `GetMaintenanceRequests` query are approved.
+The ten-operation API remains version 1.0. The chaincode package version is separate from the API version. Communicate the repeated-status clarification to both project members.
 
-The following are **implementation and verification tasks**, not unresolved contract decisions:
+1. Run all Go regression tests and validate the upgraded definition on both peers.
+2. Verify the history database setting and actual history queries on both peers.
+3. Assign separate non-admin client identities to airline and maintenance accounts; test permitted and forbidden operations under those identities.
+4. Map the authenticated account to its server-side Gateway identity, peer endpoint and TLS root CA. Keep private material on the backend host.
+5. Replace the REST placeholders, verify transaction commit status, and run application end-to-end tests.
 
-1. Implement the four stable chaincode error prefixes consistently in Go and map them to the specified HTTP responses.
-2. Verify `core.ledger.history.enableHistoryDatabase=true` on both peers and test `GetEngineHistory` from both organization contexts.
-3. Create and configure one non-admin Fabric client identity for each demonstration account; keep private keys local to the backend/blockchain host.
-4. Implement the tenth query and its index traversal/sorting.
-5. Implement the remaining chaincode methods and test the complete transition matrix.
-6. Integrate Gateway in Node, ensuring JWT account lookup determines which Fabric identity is selected.
-7. Replace placeholder route handlers with Gateway calls and verify commit status before reporting writes as successful.
-8. Run the live two-organization integration and demonstration tests.
+### Verified integration hardening results
+
+- `aeroengine` version 1.1, sequence 2 committed with the exact two-organization endorsement policy on both peers. Original ENGINE-001 and its six history snapshots preserved.
+- Both peer history database configurations and live history queries passed.
+- Dedicated non-admin demo-account identities selected from the existing test-network User1 client MSPs, one per organization; permitted reads and full write workflow passed using synthetic engine `SMOKE-20261202230715-5826`.
+- Invalid identifiers and missing/null flight counters rejected with `VALIDATION_ERROR`; explicit zero accepted. Repeated `UNSERVICEABLE` update rejected with `CONFLICT`; unauthorized writes rejected with `FORBIDDEN`.
+- The Gateway peer addresses remain localhost:7051 and localhost:9051 with TLS server names peer0.org1.example.com and peer0.org2.example.com. Identity paths are shared locally only; no identity material is in Git.
+- Application-side Gateway and Streamlit integration remain pending end-to-end verification.
 
 ## 14. References
 
@@ -1021,4 +965,4 @@ The following are **implementation and verification tasks**, not unresolved cont
 - [x] Application developer approved routes, inputs, envelopes and status codes.
 - [x] Both members approved `GetMaintenanceRequests` as the tenth operation.
 - [x] Both members approved one distinct non-admin Fabric identity per authenticated demonstration account.
-- [ ] Version 1.0 is committed on `dev-blockchain` and shared with the application branch.
+- [x] Version 1.0 is committed on `dev-blockchain` and reviewed against the application branch.

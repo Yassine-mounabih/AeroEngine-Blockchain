@@ -186,9 +186,15 @@ st.sidebar.divider()
 
 try:
     response = requests.get(
-        f"{API_URL}/api/health",
-        timeout=5
+        f"{API_URL}/api/health/fabric",
+        headers=headers,
+        timeout=15
     )
+
+    if response.status_code == 401:
+        logout()
+        st.rerun()
+
     response.raise_for_status()
     health = response.json()
 
@@ -242,7 +248,10 @@ if page == "Dashboard":
             "update engine status and return engine custody."
         )
 
-    st.warning("Business transactions require Fabric integration.")
+    if health.get("blockchain") == "connected":
+        st.success("Fabric read access verified for your organization.")
+    else:
+        st.warning("Business transactions require a working Fabric connection.")
 
 elif page == "Engine Registry":
     engine_registry(business_api)

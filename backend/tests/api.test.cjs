@@ -471,4 +471,67 @@ test("AeroEngine backend API", async t => {
                 .includes("Sensitive internal information")
         );
     });
+
+    // Structured authentication errors
+
+    await t.test("Structured error: missing JWT", async () => {
+        const result = await request("GET", "/engines");
+
+        assert.equal(result.status, 401);
+        assert.equal(
+            result.body.error.code,
+            "UNAUTHENTICATED"
+        );
+    });
+
+    await t.test("Structured error: invalid JWT", async () => {
+        const result = await request(
+            "GET", "/engines", undefined, "invalid-token"
+        );
+
+        assert.equal(result.status, 401);
+        assert.equal(
+            result.body.error.code,
+            "UNAUTHENTICATED"
+        );
+    });
+
+    await t.test("Structured error: invalid login body", async () => {
+        const result = await request(
+            "POST", "/auth/login", {}
+        );
+
+        assert.equal(result.status, 400);
+        assert.equal(
+            result.body.error.code,
+            "VALIDATION_ERROR"
+        );
+    });
+
+    await t.test("Structured error: wrong password", async () => {
+        const result = await request(
+            "POST", "/auth/login",
+            { username: "airline", password: "wrong" }
+        );
+
+        assert.equal(result.status, 401);
+        assert.equal(
+            result.body.error.code,
+            "UNAUTHENTICATED"
+        );
+    });
+
+    await t.test("Structured error: unknown account", async () => {
+        const result = await request(
+            "POST", "/auth/login",
+            { username: "unknown-user", password }
+        );
+
+        assert.equal(result.status, 401);
+        assert.equal(
+            result.body.error.code,
+            "UNAUTHENTICATED"
+        );
+    });
+
 });

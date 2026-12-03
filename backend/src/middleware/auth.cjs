@@ -6,14 +6,27 @@ const {
     publicUser
 } = require("../config/auth.cjs");
 
+const {
+    ApiError,
+    sendError
+} = require("../utils/errors.cjs");
+
+function unauthorized(res, message) {
+    return sendError(
+        res,
+        new ApiError("UNAUTHENTICATED", message)
+    );
+}
+
 function authenticate(req, res, next) {
     const authorization = req.headers.authorization || "";
     const match = /^Bearer ([^\s]+)$/i.exec(authorization);
 
     if (!match) {
-        return res.status(401).json({
-            error: "Authentication required"
-        });
+        return unauthorized(
+            res,
+            "Authentication required"
+        );
     }
 
     try {
@@ -26,18 +39,18 @@ function authenticate(req, res, next) {
         const user = findUser(decoded.sub);
 
         if (!user) {
-            return res.status(401).json({
-                error: "Unknown user"
-            });
+            return unauthorized(res, "Unknown user");
         }
 
         req.user = publicUser(user);
+
         next();
 
     } catch {
-        return res.status(401).json({
-            error: "Invalid or expired token"
-        });
+        return unauthorized(
+            res,
+            "Invalid or expired token"
+        );
     }
 }
 

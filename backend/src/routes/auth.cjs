@@ -10,6 +10,11 @@ const {
     publicUser
 } = require("../config/auth.cjs");
 
+const {
+    ApiError,
+    sendError
+} = require("../utils/errors.cjs");
+
 const router = express.Router();
 
 const loginLimiter = rateLimit({
@@ -18,11 +23,16 @@ const loginLimiter = rateLimit({
     standardHeaders: "draft-7",
     legacyHeaders: false,
     message: {
-        error: "Too many login attempts. Try again later."
+        error: {
+            code: "RATE_LIMITED",
+            message: "Too many login attempts. Try again later."
+        }
     }
 });
 
 router.post("/login", loginLimiter, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+
     const { username, password } = req.body || {};
 
     if (
@@ -32,9 +42,13 @@ router.post("/login", loginLimiter, async (req, res) => {
         !password ||
         Buffer.byteLength(password, "utf8") > 72
     ) {
-        return res.status(400).json({
-            error: "Valid username and password are required"
-        });
+        return sendError(
+            res,
+            new ApiError(
+                "VALIDATION_ERROR",
+                "Valid username and password are required"
+            )
+        );
     }
 
     const user = findUser(username);
@@ -45,24 +59,22 @@ router.post("/login", loginLimiter, async (req, res) => {
     );
 
     if (!user || !valid) {
-        return res.status(401).json({
-            error: "Invalid username or password"
-        });
+        return sendError(
+            res,
+            new ApiError(
+                "UNAUTHENTICATED",
+                "Invalid username or password"
+            )
+        );
     }
 
-    const token = jwt.sign(
-        {},
-        config.secret,
-        {
-            algorithm: "HS256",
-            subject: user.username,
-            issuer: config.issuer,
-            audience: config.audience,
-            expiresIn: config.expiresIn
-        }
-    );
-
-    res.set("Cache-Control", "no-store");
+    const token = jwt.sign({}, config.secret, {
+        algorithm: "HS256",
+        subject: user.username,
+        issuer: config.issuer,
+        audience: config.audience,
+        expiresIn: config.expiresIn
+    });
 
     return res.json({
         token,

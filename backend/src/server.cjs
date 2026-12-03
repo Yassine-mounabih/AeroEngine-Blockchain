@@ -3,6 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const helmet = require("helmet");
 const fabric = require("./services/fabric.cjs");
+const { ApiError, sendError } = require("./utils/errors.cjs");
 
 const authRoutes = require("./routes/auth.cjs");
 const engineRoutes = require("./routes/engines.cjs");
@@ -71,28 +72,37 @@ app.get("/auth/me", authenticate, (req, res) => {
 app.use("/engines", authenticate, engineRoutes);
 
 app.use((req, res) => {
-    res.status(404).json({
-        error: "Endpoint not found"
-    });
+    return sendError(
+        res,
+        new ApiError("NOT_FOUND", "Endpoint not found")
+    );
 });
 
 app.use((err, req, res, next) => {
+    if (res.headersSent) {
+        return next(err);
+    }
+
     if (err.type === "entity.parse.failed") {
-        return res.status(400).json({
-            error: "Invalid JSON"
-        });
+        return sendError(
+            res,
+            new ApiError("VALIDATION_ERROR", "Invalid JSON")
+        );
     }
 
     if (err.type === "entity.too.large") {
-        return res.status(413).json({
-            error: "Request body too large"
-        });
+        return sendError(
+            res,
+            new ApiError("PAYLOAD_TOO_LARGE", "Request body too large")
+        );
     }
 
     console.error("Internal request error");
-    res.status(500).json({
-        error: "Internal server error"
-    });
+
+    return sendError(
+        res,
+        new ApiError("INTERNAL_ERROR", "Internal server error")
+    );
 });
 
 const server = app.listen(PORT, HOST);

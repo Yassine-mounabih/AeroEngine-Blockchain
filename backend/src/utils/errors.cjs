@@ -47,7 +47,7 @@ function normalizeError(error) {
         if (typeof message !== "string") continue;
 
         const match = message.match(
-            /(?:^|:\s+)(VALIDATION_ERROR|FORBIDDEN|NOT_FOUND|CONFLICT):\s*([\s\S]+)/
+            /(?:^|:\s+|chaincode response \d+,\s+)(VALIDATION_ERROR|FORBIDDEN|NOT_FOUND|CONFLICT):\s*([\s\S]+)/
         );
 
         if (match) {

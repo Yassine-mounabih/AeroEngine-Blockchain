@@ -46,7 +46,7 @@ bash network/setup-network.sh --fresh
 
 The script checks prerequisites, creates the two-organization test network and channel, and deploys the custom chaincode with endorsement from both organizations. The version and sequence are for a fresh deployment only.
 
-The scripts are newly added for reproducibility. Their syntax was checked; an independent full fresh deployment has not yet been validated. The existing integration network and application workflow were verified separately.
+The scripts are newly added for reproducibility. Their syntax and fresh deployment were successfully validated on a second laptop on 8 December 2026. The existing integration network and application workflow were verified separately.
 
 ## Backend configuration
 

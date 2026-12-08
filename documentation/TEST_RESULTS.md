@@ -15,7 +15,7 @@ Integrated application revision: `92de0a7` on main. Fabric error normalization f
 | Fresh deployment script syntax | Passed |
 | Backend configuration script Bash and embedded Python syntax | Passed |
 
-The backend automated tests cover API behavior, authentication, authorization, validation and error mapping with test fixtures; the live integration separately exercised the running Fabric network. A fresh end-to-end deployment using the new setup scripts remains unverified.
+The backend automated tests cover API behavior, authentication, authorization, validation and error mapping with test fixtures; the live integration separately exercised the running Fabric network. A fresh deployment and cross-organization smoke test using the new setup scripts passed on 8 December 2026.
 
 ## End-to-end scenario
 
@@ -82,3 +82,7 @@ Initially, some Fabric Gateway business errors were incorrectly surfaced as INTE
 Final result: **11 passed, 0 failed.** Rejected operations did not change the nine-entry engine history.
 
 Screenshots collected during the demonstration show the successful transaction workflow, the shared engine and maintenance histories, role-specific navigation, completed requests, and corrected error messages. They are supporting evidence to include in the design/report deliverable.
+
+## Fresh deployment validation
+
+On 8 December 2026, a second independent deployment was successfully performed. ENGINE-FRESH-001 was registered by Org1MSP and retrieved by Org2MSP. Network setup, backend configuration, frontend startup and cross-organization access all passed.
